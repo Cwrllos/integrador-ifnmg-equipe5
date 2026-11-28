@@ -1,0 +1,442 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>OccupaControl - Gerenciamento de Ambientes</title>
+
+  <script src="../js/utils/tema.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <link
+    href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  >
+
+  <style>
+    :root {
+      --fundo: #f5f7fa;
+      --superficie: #ffffff;
+      --texto: #263238;
+      --texto-secundario: #718096;
+      --borda: #e2e8f0;
+      --verde: #285c19;
+      --laranja: #c27933;
+    }
+
+    html.dark {
+      --fundo: #121a16;
+      --superficie: #202a25;
+      --texto: #f0f5f1;
+      --texto-secundario: #b3c3b9;
+      --borda: #35483c;
+      --verde: #89f336;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--fundo);
+      color: var(--texto);
+      font-family: "Hanken Grotesk", sans-serif;
+    }
+
+    .cabecalho {
+      background: var(--superficie);
+      border-bottom: 1px solid var(--borda);
+    }
+
+    .cabecalho-conteudo {
+      max-width: 1200px;
+      margin: auto;
+      padding: 20px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .marca {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .marca img {
+      width: 48px;
+      height: 48px;
+      object-fit: contain;
+    }
+
+    .marca h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--texto);
+    }
+
+    .marca p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--texto-secundario);
+    }
+
+    .botao-voltar {
+      padding: 11px 18px;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      color: var(--texto);
+      font-weight: 600;
+      text-decoration: none;
+      transition: 0.2s;
+    }
+
+    .botao-voltar:hover {
+      border-color: var(--laranja);
+      color: var(--laranja);
+    }
+
+    .conteudo {
+      max-width: 1200px;
+      margin: auto;
+      padding: 40px 32px;
+    }
+
+    .titulo-pagina {
+      margin-bottom: 30px;
+    }
+
+    .titulo-pagina h2 {
+      margin: 0;
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .titulo-pagina p {
+      margin-top: 8px;
+      color: var(--texto-secundario);
+    }
+
+    .grade {
+      display: grid;
+      grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .painel {
+      min-width: 0;
+      background: var(--superficie);
+      border: 1px solid var(--borda);
+      border-top: 4px solid #89f336;
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+    }
+
+    .painel h3 {
+      margin: 0 0 22px;
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .campo {
+      margin-bottom: 20px;
+    }
+
+    .campo label {
+      display: block;
+      margin-bottom: 9px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .campo input {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      background: var(--superficie);
+      color: var(--texto);
+      font: inherit;
+    }
+
+    .campo input:focus {
+      outline: 2px solid #89f336;
+      outline-offset: 2px;
+    }
+
+    .botao-salvar {
+      width: 100%;
+      padding: 14px;
+      border: 0;
+      border-radius: 10px;
+      background: #285c19;
+      color: #ffffff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .botao-salvar:hover {
+      background: #397c25;
+    }
+
+    .botao-salvar:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .botao-cancelar {
+      width: 100%;
+      margin-top: 12px;
+      padding: 13px;
+      border: 1px solid var(--borda);
+      border-radius: 10px;
+      background: transparent;
+      color: var(--texto);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .botao-cancelar:hover {
+      background: var(--fundo);
+    }
+
+    .cabecalho-lista {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .cabecalho-lista h3 {
+      margin: 0;
+    }
+
+    .botao-atualizar {
+      background: transparent;
+      border: none;
+      color: var(--verde);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .botao-atualizar:hover {
+      text-decoration: underline;
+    }
+
+    /*
+      Estilo dos cartões de ambientes criados
+      dinamicamente pelo arquivo ambientes.view.js
+    */
+    #listaAmbientes > div {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    #listaAmbientes > div > div {
+      background: var(--superficie);
+      border-color: var(--borda);
+    }
+
+    #listaAmbientes h4 {
+      color: var(--texto);
+    }
+
+    #listaAmbientes p {
+      color: var(--texto-secundario);
+    }
+
+    #listaAmbientes button {
+      transition: 0.2s;
+    }
+
+    #mensagemAmbientes {
+      margin-top: 24px;
+      font-size: 14px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    @media (max-width: 800px) {
+      .grade {
+        grid-template-columns: 1fr;
+      }
+
+      .conteudo {
+        padding: 28px 18px;
+      }
+
+      .cabecalho-conteudo {
+        padding: 18px;
+      }
+
+      .painel {
+        padding: 22px;
+      }
+
+      .titulo-pagina h2 {
+        font-size: 24px;
+      }
+    }
+    html.dark #listaAmbientes button[data-acao="editar"] {
+      color: #89f336;
+        border-color: #89f336;
+      }
+
+      html.dark #listaAmbientes button[data-acao="editar"]:hover {
+        background-color: #2b3d32;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header class="cabecalho">
+    <div class="cabecalho-conteudo">
+
+      <div class="marca">
+        <img
+          src="../assets/images/Logo.png"
+          alt="Logotipo do OccupaControl"
+        >
+
+        <div>
+          <h1>OccupaControl</h1>
+          <p>Gerenciamento de Ambientes</p>
+        </div>
+      </div>
+
+      <a
+        href="../dashboard/dashboard.html"
+        class="botao-voltar"
+      >
+        ← Voltar ao Dashboard
+      </a>
+
+    </div>
+  </header>
+
+  <main class="conteudo">
+
+    <div class="titulo-pagina">
+      <h2>Gerenciamento de Ambientes</h2>
+      <p>
+        Cadastre, consulte, edite e gerencie os
+        ambientes monitorados pelo sistema.
+      </p>
+    </div>
+
+    <div class="grade">
+
+      <!-- Formulário de cadastro e edição -->
+      <section class="painel">
+
+        <h3 id="tituloFormularioAmbiente">
+          Novo Ambiente
+        </h3>
+
+        <form id="formularioAmbiente">
+
+          <div class="campo">
+            <label for="nomeAmbiente">
+              Nome do ambiente
+            </label>
+
+            <input
+              id="nomeAmbiente"
+              type="text"
+              required
+              maxlength="120"
+              placeholder="Ex.: Laboratório de Informática"
+            >
+          </div>
+
+          <div class="campo">
+            <label for="capacidadeAmbiente">
+              Capacidade máxima
+            </label>
+
+            <input
+              id="capacidadeAmbiente"
+              type="number"
+              min="1"
+              step="1"
+              required
+              placeholder="Ex.: 40"
+            >
+          </div>
+
+          <button
+            id="botaoSalvarAmbiente"
+            type="submit"
+            class="botao-salvar"
+          >
+            Cadastrar Ambiente
+          </button>
+
+          <button
+            id="botaoCancelarEdicao"
+            type="button"
+            class="botao-cancelar"
+            hidden
+          >
+            Cancelar edição
+          </button>
+
+        </form>
+      </section>
+
+      <!-- Lista de ambientes cadastrados -->
+      <section class="painel">
+
+        <div class="cabecalho-lista">
+          <h3>Ambientes cadastrados</h3>
+
+          <button
+            id="botaoAtualizarAmbientes"
+            type="button"
+            class="botao-atualizar"
+          >
+            Atualizar lista
+          </button>
+        </div>
+
+        <div id="listaAmbientes">
+          <p>Carregando ambientes...</p>
+        </div>
+
+      </section>
+
+    </div>
+
+    <p
+      id="mensagemAmbientes"
+      role="status"
+      aria-live="polite"
+    ></p>
+
+  </main>
+
+  <script
+    type="module"
+    src="../js/controllers/ambientes.controller.js"
+  ></script>
+
+</body>
+</html>

@@ -1,9 +1,9 @@
-
 import { prisma } from "../lib/prisma.js";
 
 export async function criarAmbiente(req, res) {
   try {
-    const { nome, max_pessoas, id_adm } = req.body;
+    const { nome, max_pessoas } = req.body;
+    const id_adm = req.session.administradorId;
 
    if (
   typeof nome !== "string" ||
@@ -215,45 +215,86 @@ if (
 }
 
 
+
 export async function deletarAmbiente(req, res) {
   try {
     const { id } = req.params;
-        // Valida o ID antes de tentar excluir o ambiente
+
     if (
       !/^[1-9]\d*$/.test(id) ||
       !Number.isSafeInteger(Number(id))
     ) {
       return res.status(400).json({
-        erro: "O ID do ambiente deve ser um número inteiro positivo válido.",
+        erro: "O ID do ambiente deve ser um inteiro positivo válido.",
       });
     }
 
-    await prisma.ambiente.delete({
-      where: {
-        id_ambiente: Number(id),
-      },
+    const idAmbiente = Number(id);
+
+    const resultado = await prisma.$transaction(async (tx) => {
+      const ambiente = await tx.ambiente.findUnique({
+        where: { id_ambiente: idAmbiente },
+      });
+
+      if (!ambiente) {
+        return { situacao: "nao_encontrado" };
+      }
+
+      // Protege ambientes que possuem dados vinculados.
+      const [leituras, sensores, alertas] = await Promise.all([
+        tx.leitura.count({
+          where: { id_ambiente: idAmbiente },
+        }),
+        tx.sensor.count({
+          where: { id_ambiente: idAmbiente },
+        }),
+        tx.logAlerta.count({
+          where: { id_ambiente: idAmbiente },
+        }),
+      ]);
+
+      if (leituras > 0 || sensores > 0 || alertas > 0) {
+        return { situacao: "possui_registros" };
+      }
+
+      // Remove somente o registro de ocupação associado.
+      await tx.ocupacao.deleteMany({
+        where: { id_ambiente: idAmbiente },
+      });
+
+      await tx.ambiente.delete({
+        where: { id_ambiente: idAmbiente },
+      });
+
+      return { situacao: "excluido" };
     });
+
+    if (resultado.situacao === "nao_encontrado") {
+      return res.status(404).json({
+        erro: "Ambiente não encontrado.",
+      });
+    }
+
+    if (resultado.situacao === "possui_registros") {
+      return res.status(409).json({
+        erro: "Este ambiente possui sensores, leituras ou alertas vinculados e não pode ser excluído.",
+      });
+    }
 
     return res.json({
-      mensagem: "Ambiente deletado com sucesso.",
+      mensagem: "Ambiente excluído com sucesso.",
     });
-  } catch (error) {
-  console.error(error);
+  } catch (erro) {
+    console.error("Erro ao excluir ambiente:", erro);
 
-  if (error.code === "P2003") {
-    return res.status(409).json({
-      erro: "Não é possível excluir este ambiente, pois existem registros vinculados a ele.",
-    });
-  }
-
-  if (error.code === "P2025") {
-    return res.status(404).json({
-      erro: "Ambiente não encontrado.",
-    });
+    if (erro.code === "P2003") {
+      return res.status(409).json({
+        erro: "Existem registros vinculados que impedem a exclusão.",
+      });
     }
 
     return res.status(500).json({
-    erro: "Erro ao deletar ambiente.",
-  });
+      erro: "Não foi possível excluir o ambiente.",
+    });
   }
 }

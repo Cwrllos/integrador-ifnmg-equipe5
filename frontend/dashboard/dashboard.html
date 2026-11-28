@@ -256,7 +256,7 @@
             display: block;
             animation: fadeIn 0.4s ease;
         }
-        
+
 .cards-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -444,7 +444,17 @@ html.dark .user-profile button {
 >
   <i class="fa-solid fa-user-plus"></i>
   <span>Cadastrar Administrador</span>
-</a>                
+</a>
+
+<!-- Acesso ao gerenciamento de ambientes -->
+<a
+  href="../ambientes/ambientes.html"
+  class="menu-item"
+>
+  <i class="fa-solid fa-building"></i>
+  <span>Gerenciar Ambientes</span>
+</a>
+
 </nav>
 </div>
 <button
@@ -467,8 +477,35 @@ html.dark .user-profile button {
   <i class="fa-solid fa-user"></i>
 </div>
 </header>
+
 <div class="content-body">
-<p id="dashboard-status" aria-live="polite" style="margin-bottom: 16px; color: var(--color-text-muted)">Conectando à API...</p>
+
+  <!-- Seleção do ambiente consultado no Dashboard -->
+  <div class="mb-5 flex flex-wrap items-center gap-3">
+    <label
+      for="seletorAmbienteDashboard"
+      class="text-sm font-semibold"
+    >
+      Ambiente:
+    </label>
+
+    <select
+      id="seletorAmbienteDashboard"
+      class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm text-gray-800"
+      aria-label="Selecionar ambiente para visualizar os relatórios"
+    >
+      <option value="">Carregando ambientes...</option>
+    </select>
+  </div>
+
+  <p
+    id="dashboard-status"
+    aria-live="polite"
+    style="margin-bottom: 16px; color: var(--color-text-muted)"
+  >
+    Conectando à API...
+  </p>
+
 <section class="report-section active-report" id="diario">
 <div class="cards-grid">
 
