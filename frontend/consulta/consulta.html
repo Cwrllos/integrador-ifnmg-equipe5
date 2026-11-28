@@ -53,6 +53,10 @@
       font-weight: bold;
     }
 
+    .acesso-admin:hover {
+      text-decoration: underline;
+    }
+
     main {
       max-width: 900px;
       margin: 65px auto;
@@ -79,6 +83,40 @@
       border-radius: 18px;
       padding: 32px;
       box-shadow: 0 8px 25px rgba(0, 0, 0, 0.06);
+    }
+
+    /* Seletor público de ambientes */
+    .seletor-ambiente {
+      margin-bottom: 28px;
+    }
+
+    .seletor-ambiente label {
+      display: block;
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: bold;
+      color: #285c19;
+    }
+
+    .seletor-ambiente select {
+      width: 100%;
+      padding: 13px 15px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      background-color: #ffffff;
+      color: #263238;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .seletor-ambiente select:focus {
+      outline: 2px solid #398d35;
+      outline-offset: 2px;
+    }
+
+    .seletor-ambiente select:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
     }
 
     .laboratorio {
@@ -174,6 +212,14 @@
       .indicadores {
         grid-template-columns: 1fr;
       }
+
+      .laboratorio {
+        font-size: 19px;
+      }
+
+      .indicador strong {
+        font-size: 36px;
+      }
     }
   </style>
 </head>
@@ -181,7 +227,10 @@
 <body>
   <header class="cabecalho">
     <div class="marca">
-      <img src="../assets/images/Logo.png" alt="Logo OccupaControl" />
+      <img
+        src="../assets/images/Logo.png"
+        alt="Logo OccupaControl"
+      />
       <h1>OccupaControl</h1>
     </div>
 
@@ -194,16 +243,36 @@
     <section class="introducao">
       <h2>Consulta de Ocupação</h2>
       <p>
-        Acompanhe a disponibilidade do laboratório de informática
+        Acompanhe a disponibilidade dos ambientes
         do IFNMG em tempo real.
       </p>
     </section>
 
     <section class="painel">
+
+      <!-- Seletor público de ambientes -->
+      <div class="seletor-ambiente">
+        <label for="seletorAmbienteConsulta">
+          Selecione o ambiente
+        </label>
+
+        <select
+          id="seletorAmbienteConsulta"
+          aria-label="Selecionar ambiente para consultar a ocupação"
+          disabled
+        >
+          <option value="">
+            Carregando ambientes...
+          </option>
+        </select>
+      </div>
+
+      <!-- Nome do ambiente selecionado -->
       <div class="laboratorio" id="nomeLaboratorio">
         Carregando laboratório...
       </div>
 
+      <!-- Indicadores de ocupação -->
       <div class="indicadores">
         <div class="indicador">
           <span>Pessoas presentes</span>
@@ -216,24 +285,31 @@
         </div>
       </div>
 
+      <!-- Barra de ocupação -->
       <div class="ocupacao">
         <div class="ocupacao-info">
-          <span>Ocupação do laboratório</span>
+          <span>Ocupação do ambiente</span>
           <span id="percentualOcupacao">—</span>
         </div>
 
         <div class="barra">
-          <div class="barra-progresso" id="barraOcupacao"></div>
+          <div
+            class="barra-progresso"
+            id="barraOcupacao"
+          ></div>
         </div>
       </div>
 
+      <!-- Situação da ocupação -->
       <p class="status" id="statusLaboratorio">
         Consultando disponibilidade...
       </p>
 
+      <!-- Última atualização -->
       <p class="atualizacao" id="ultimaAtualizacao">
         Aguardando dados...
       </p>
+
     </section>
   </main>
 

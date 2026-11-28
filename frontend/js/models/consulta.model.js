@@ -20,3 +20,23 @@ export async function buscarOcupacaoPublica(idAmbiente = 1) {
 
   return resultado.dados;
 }
+
+export async function listarAmbientesPublicos() {
+  const resposta = await fetch(
+    `${API_BASE_URL}/dashboard/publico/ambientes`,
+    {
+      method: "GET",
+      cache: "no-store",
+    }
+  );
+
+  const resultado = await resposta.json().catch(() => ({}));
+
+  if (!resposta.ok) {
+    throw new Error(
+      resultado.erro || "Não foi possível listar os ambientes."
+    );
+  }
+
+  return resultado.dados;
+}

@@ -5,6 +5,7 @@ import {
   buscarDashboardSemanal,
   buscarDashboardMensal,
 } from "../models/dashboard.model.js";
+import { prisma } from "../lib/prisma.js";
 
 // RELATÓRIO DIÁRIO
 export async function buscarDashboardAmbienteController(req, res) {
@@ -181,6 +182,31 @@ export async function buscarDashboardMensalController(req, res) {
 
     return res.status(500).json({
       erro: "Não foi possível buscar o relatório mensal.",
+    });
+  }
+}
+
+export async function listarAmbientesPublicosController(req, res) {
+  try {
+    const ambientes = await prisma.ambiente.findMany({
+      select: {
+        id_ambiente: true,
+        nome: true,
+        max_pessoas: true,
+      },
+      orderBy: {
+        nome: "asc",
+      },
+    });
+
+    return res.json({
+      dados: ambientes,
+    });
+  } catch (erro) {
+    console.error("Erro ao listar ambientes públicos:", erro);
+
+    return res.status(500).json({
+      erro: "Não foi possível listar os ambientes.",
     });
   }
 }
