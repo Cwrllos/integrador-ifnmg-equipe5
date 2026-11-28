@@ -82,15 +82,29 @@ export async function buscarStatusSistema() {
   return resultado.dados;
 }
 
-export async function buscarAnaliseMensal(idAmbiente = 1) {
-  const resposta = await fetch(
-    `http://127.0.0.1:3000/dashboard/mensal/ambiente/${idAmbiente}`,
-    {
-      method: "GET",
-      credentials: "include",
-      cache: "no-store",
-    }
-  );
+
+export async function buscarAnaliseMensal(
+  idAmbiente = 1,
+  mes,
+  ano
+) {
+  const parametros = new URLSearchParams();
+
+  if (mes !== undefined && ano !== undefined) {
+    parametros.set("mes", String(mes));
+    parametros.set("ano", String(ano));
+  }
+
+  const consulta = parametros.toString();
+  const url =
+    `http://127.0.0.1:3000/dashboard/mensal/ambiente/${idAmbiente}` +
+    (consulta ? `?${consulta}` : "");
+
+  const resposta = await fetch(url, {
+    method: "GET",
+    credentials: "include",
+    cache: "no-store",
+  });
 
   const resultado = await resposta.json().catch(() => ({}));
 

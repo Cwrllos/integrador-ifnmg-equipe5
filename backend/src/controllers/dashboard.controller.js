@@ -107,11 +107,14 @@ export async function buscarDashboardSemanalController(req, res) {
     });
   }
 }
-// RELATÓRIO MENSAL
+
+ // RELATÓRIO MENSAL
 export async function buscarDashboardMensalController(req, res) {
   try {
     const { idAmbiente } = req.params;
-    
+    const { mes, ano } = req.query;
+
+    // Valida o ID do ambiente.
     if (
       !/^[1-9]\d*$/.test(idAmbiente) ||
       !Number.isSafeInteger(Number(idAmbiente))
@@ -121,7 +124,48 @@ export async function buscarDashboardMensalController(req, res) {
       });
     }
 
-    const dashboard = await buscarDashboardMensal(idAmbiente);
+    // Mês e ano devem ser informados juntos.
+    if ((mes === undefined) !== (ano === undefined)) {
+      return res.status(400).json({
+        erro: "Informe o mês e o ano juntos.",
+      });
+    }
+
+    let mesSelecionado;
+    let anoSelecionado;
+
+    if (mes !== undefined) {
+      if (
+        typeof mes !== "string" ||
+        !/^\d{1,2}$/.test(mes) ||
+        Number(mes) < 1 ||
+        Number(mes) > 12
+      ) {
+        return res.status(400).json({
+          erro: "Informe um mês válido, entre 1 e 12.",
+        });
+      }
+
+      if (
+        typeof ano !== "string" ||
+        !/^\d{4}$/.test(ano) ||
+        Number(ano) < 2000 ||
+        Number(ano) > 9999
+      ) {
+        return res.status(400).json({
+          erro: "Informe um ano válido, entre 2000 e 9999.",
+        });
+      }
+
+      mesSelecionado = Number(mes);
+      anoSelecionado = Number(ano);
+    }
+
+    const dashboard = await buscarDashboardMensal(
+      Number(idAmbiente),
+      mesSelecionado,
+      anoSelecionado
+    );
 
     return res.json({
       dados: dashboard,

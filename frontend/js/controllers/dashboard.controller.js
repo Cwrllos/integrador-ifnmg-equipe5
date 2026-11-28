@@ -1,6 +1,3 @@
-
-// CONTROLLER: coordena Model e View do Dashboard.
-
 import {
   buscarDadosDashboard,
   buscarDadosDashboardSemanal,
@@ -19,14 +16,72 @@ import {
   renderizarDashboardMensal,
 } from "../views/dashboard.view.js";
 
-const ID_AMBIENTE = 1;
+
+async function carregarSeletorAmbientes() {
+  const seletor = document.getElementById("seletorAmbienteDashboard");
+
+  if (!seletor) return;
+
+  try {
+    const resposta = await fetch("http://127.0.0.1:3000/ambientes", {
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(resultado.erro || "Erro ao buscar ambientes.");
+    }
+
+    const ambientes = resultado.dados || [];
+
+    seletor.replaceChildren();
+
+    if (ambientes.length === 0) {
+      seletor.add(new Option("Nenhum ambiente cadastrado", ""));
+      seletor.disabled = true;
+      return;
+    }
+
+    for (const ambiente of ambientes) {
+      const opcao = new Option(
+        ambiente.nome,
+        String(ambiente.id_ambiente)
+      );
+
+      seletor.add(opcao);
+    }
+
+
+    const ambienteAtualExiste = ambientes.some(
+      (ambiente) => ambiente.id_ambiente === idAmbienteSelecionado
+    );
+
+    if (!ambienteAtualExiste) {
+      idAmbienteSelecionado = ambientes[0].id_ambiente;
+    }
+
+    seletor.value = String(idAmbienteSelecionado);
+    seletor.disabled = false;
+  } catch (erro) {
+    console.error("Erro ao carregar ambientes:", erro);
+    seletor.replaceChildren(
+      new Option("Erro ao carregar ambientes", "")
+    );
+    seletor.disabled = true;
+  }
+}
+
+
+let idAmbienteSelecionado = 1;
 const INTERVALO_ATUALIZACAO = 10000;
 
 let relatorioAtivo = "diario";
 let carregando = false;
 let versaoNavegacao = 0;
 
-// Verifica se o administrador está autenticado.
+
 async function verificarSessao() {
   try {
     const resposta = await fetch(
@@ -49,7 +104,7 @@ async function verificarSessao() {
   }
 }
 
-// Atualiza apenas o relatório selecionado.
+
 async function atualizarRelatorioAtivo() {
   if (carregando) return;
 
@@ -57,12 +112,13 @@ async function atualizarRelatorioAtivo() {
 
   const tipo = relatorioAtivo;
   const versao = versaoNavegacao;
+  const idAmbiente = idAmbienteSelecionado;
 
   try {
     if (tipo === "diario") {
-      const dados = await buscarDadosDashboard(ID_AMBIENTE);
+      const dados = await buscarDadosDashboard(idAmbienteSelecionado);
 
-      // Evita atualizar uma tela que deixou de estar ativa.
+
       if (versao !== versaoNavegacao) return;
 
       renderizarDashboard(dados);
@@ -72,7 +128,7 @@ async function atualizarRelatorioAtivo() {
     }
 
     if (tipo === "semanal") {
-      const dados = await buscarDadosDashboardSemanal(ID_AMBIENTE);
+      const dados = await buscarDadosDashboardSemanal(idAmbienteSelecionado);
 
       if (versao !== versaoNavegacao) return;
 
@@ -87,7 +143,7 @@ async function atualizarRelatorioAtivo() {
     }
 
     if (tipo === "mensal") {
-      const dados = await buscarDadosDashboardMensal(ID_AMBIENTE);
+      const dados = await buscarDadosDashboardMensal(idAmbienteSelecionado);
 
       if (versao !== versaoNavegacao) return;
 
@@ -141,6 +197,28 @@ async function inicializarDashboard() {
   const autenticado = await verificarSessao();
 
   if (!autenticado) return;
+
+  await carregarSeletorAmbientes();
+
+
+  const seletorAmbiente = document.getElementById(
+    "seletorAmbienteDashboard"
+  );
+
+seletorAmbiente?.addEventListener("change", () => {
+  const novoId = Number(seletorAmbiente.value);
+
+  if (!Number.isSafeInteger(novoId) || novoId <= 0) {
+    return;
+  }
+
+  idAmbienteSelecionado = novoId;
+
+  // Invalida respostas antigas e atualiza o relatório ativo.
+  versaoNavegacao++;
+  atualizarRelatorioAtivo();
+});
+
 
   const botaoSair = document.getElementById("logoutButton");
 

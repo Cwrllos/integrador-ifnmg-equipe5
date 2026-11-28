@@ -256,7 +256,7 @@ export async function buscarDashboardSemanal(idAmbiente) {
 }
 
 // RELATÓRIO MENSAL
-export async function buscarDashboardMensal(idAmbiente) {
+export async function buscarDashboardMensal(idAmbiente, mes, ano) {
   const id = Number(idAmbiente);
 
   const ambiente = await prisma.ambiente.findUnique({
@@ -267,21 +267,27 @@ export async function buscarDashboardMensal(idAmbiente) {
     throw new Error("AMBIENTE_NAO_ENCONTRADO");
   }
 
-  const hoje = new Date();
 
-  // Primeiro dia do mês atual
-  const inicioMes = new Date(
-    hoje.getFullYear(),
-    hoje.getMonth(),
-    1
-  );
+const hoje = new Date();
 
-  // Primeiro dia do próximo mês (limite exclusivo)
-  const fimMes = new Date(
-    hoje.getFullYear(),
-    hoje.getMonth() + 1,
-    1
-  );
+// Quando não houver filtros, utiliza o mês e o ano atuais.
+const mesConsulta = mes ?? (hoje.getMonth() + 1);
+const anoConsulta = ano ?? hoje.getFullYear();
+
+// Primeiro dia do mês escolhido.
+const inicioMes = new Date(
+  anoConsulta,
+  mesConsulta - 1,
+  1
+);
+
+// Primeiro dia do mês seguinte (limite exclusivo).
+const fimMes = new Date(
+  anoConsulta,
+  mesConsulta,
+  1
+);
+
 
   const leituras = await prisma.leitura.findMany({
     where: {
@@ -301,9 +307,9 @@ export async function buscarDashboardMensal(idAmbiente) {
   });
 
   const quantidadeDias = new Date(
-    hoje.getFullYear(),
-    hoje.getMonth() + 1,
-    0
+  anoConsulta,
+  mesConsulta,
+  0
   ).getDate();
 
   const movimentacaoPorDia = Array.from(

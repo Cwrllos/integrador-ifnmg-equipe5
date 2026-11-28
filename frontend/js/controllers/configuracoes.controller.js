@@ -12,6 +12,70 @@ import { ConfiguracoesView } from "../views/configuracoes.view.js";
 
 const view = new ConfiguracoesView();
 
+function obterIdAmbienteAnalise() {
+  const seletor = document.getElementById("filtroAmbienteAnalise");
+  const id = Number(seletor?.value);
+
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    throw new Error("Selecione um ambiente válido.");
+  }
+
+  return id;
+}
+
+async function carregarAmbientesAnalise() {
+  const seletor = document.getElementById("filtroAmbienteAnalise");
+
+  if (!seletor) return;
+
+  try {
+    const resposta = await fetch("http://127.0.0.1:3000/ambientes", {
+      credentials: "include",
+      cache: "no-store",
+    });
+
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(resultado.erro || "Erro ao carregar ambientes.");
+    }
+
+    const ambientes = resultado.dados || [];
+
+    seletor.replaceChildren();
+
+    if (ambientes.length === 0) {
+      seletor.add(new Option("Nenhum ambiente cadastrado", ""));
+      seletor.disabled = true;
+      return;
+    }
+
+    for (const ambiente of ambientes) {
+      seletor.add(
+        new Option(ambiente.nome, String(ambiente.id_ambiente))
+      );
+    }
+
+    // Mantém o Laboratório TADS como padrão, se existir.
+    const ambientePadrao = ambientes.some(
+      (ambiente) => ambiente.id_ambiente === 1
+    );
+
+    seletor.value = ambientePadrao
+      ? "1"
+      : String(ambientes[0].id_ambiente);
+
+    seletor.disabled = false;
+  } catch (erro) {
+    console.error("Erro ao carregar ambientes da análise:", erro);
+    seletor.replaceChildren(
+      new Option("Erro ao carregar ambientes", "")
+    );
+    seletor.disabled = true;
+  }
+}
+
+
 
 let consultandoStatus = false;
 
@@ -40,26 +104,96 @@ async function carregarStatusSistema() {
 
 let carregandoAnalise = false;
 
+
 async function carregarAnaliseMensal() {
   if (carregandoAnalise) return;
 
   const painel = document.getElementById("painelAnaliseDados");
+  const campoMes = document.getElementById("filtroMesAnalise");
+  const campoAno = document.getElementById("filtroAnoAnalise");
 
-  if (!painel) return;
+  if (!painel || !campoMes || !campoAno) return;
+
+  const mes = Number(campoMes.value);
+  const ano = Number(campoAno.value);
+
+  if (
+    !Number.isInteger(mes) ||
+    mes < 1 ||
+    mes > 12 ||
+    !Number.isInteger(ano) ||
+    ano < 2000 ||
+    ano > 9999
+  ) {
+    painel.textContent = "Selecione um mês e um ano válidos.";
+    return;
+  }
 
   carregandoAnalise = true;
 
   try {
-    const dados = await buscarAnaliseMensal(1);
-
+    const idAmbiente = obterIdAmbienteAnalise();
+    const dados = await buscarAnaliseMensal(idAmbiente, mes, ano);
     view.renderizarAnaliseMensal(dados);
   } catch (erro) {
     console.error("Erro ao carregar análise mensal:", erro);
-
     painel.textContent =
       `Não foi possível carregar a análise: ${erro.message}`;
   } finally {
     carregandoAnalise = false;
+  }
+}
+
+
+let gerandoPDF = false;
+
+async function baixarRelatorioPDF() {
+  if (gerandoPDF) return;
+
+  const campoMes = document.getElementById("filtroMesAnalise");
+  const campoAno = document.getElementById("filtroAnoAnalise");
+  const botao = document.getElementById("botaoBaixarRelatorioPDF");
+
+  const mes = Number(campoMes?.value);
+  const ano = Number(campoAno?.value);
+
+  if (
+    !Number.isInteger(mes) ||
+    mes < 1 ||
+    mes > 12 ||
+    !Number.isInteger(ano) ||
+    ano < 2000 ||
+    ano > 9999
+  ) {
+    alert("Selecione um mês e um ano válidos.");
+    return;
+  }
+
+  gerandoPDF = true;
+
+  if (botao) {
+    botao.disabled = true;
+  }
+
+  try {
+
+    const idAmbiente = obterIdAmbienteAnalise();
+    const dados = await buscarAnaliseMensal(idAmbiente, mes, ano);
+
+    // Atualiza os indicadores e o gráfico antes de exportar.
+    view.renderizarAnaliseMensal(dados);
+
+    // Gera o arquivo PDF.
+    view.gerarRelatorioPDF(dados);
+  } catch (erro) {
+    console.error("Erro ao gerar relatório PDF:", erro);
+    alert(erro.message || "Não foi possível gerar o PDF.");
+  } finally {
+    gerandoPDF = false;
+
+    if (botao) {
+      botao.disabled = false;
+    }
   }
 }
 
@@ -107,7 +241,8 @@ async function iniciarConfiguracoes() {
       window.location.replace("../auth/login.html");
       return;
     }
-    // Busca os dados reais do administrador autenticado
+    await carregarAmbientesAnalise();
+
     try {
       const perfil = await buscarMeuPerfil();
       view.preencherPerfil(perfil);
@@ -116,11 +251,40 @@ async function iniciarConfiguracoes() {
       alert("Não foi possível carregar os dados do administrador.");
     }
 
-    // Aplica o tema salvo após verificar a sessão
+
     view.aplicarTema(obterTemaSalvo());
 
-    // Carrega os indicadores quando o administrador abre a aba Status.
-    
+// Define o mês e o ano atuais como padrão.
+const hoje = new Date();
+
+const campoMesAnalise = document.getElementById("filtroMesAnalise");
+const campoAnoAnalise = document.getElementById("filtroAnoAnalise");
+const botaoFiltrarAnalise = document.getElementById("botaoFiltrarAnalise");
+
+if (campoMesAnalise) {
+  campoMesAnalise.value = String(hoje.getMonth() + 1);
+}
+
+if (campoAnoAnalise) {
+  campoAnoAnalise.value = String(hoje.getFullYear());
+}
+
+botaoFiltrarAnalise?.addEventListener("click", () => {
+  carregarAnaliseMensal();
+});
+
+
+const botaoBaixarPDF = document.getElementById(
+  "botaoBaixarRelatorioPDF"
+);
+
+botaoBaixarPDF?.addEventListener("click", () => {
+  baixarRelatorioPDF();
+});
+
+
+
+
     document.querySelectorAll(".menu-item").forEach((item) => {
       item.addEventListener("click", () => {
         const acao = item.getAttribute("onclick") ?? "";
@@ -137,8 +301,7 @@ async function iniciarConfiguracoes() {
 
 
 
-    // Atualiza o status a cada 10 segundos,
-    // somente enquanto a aba Status estiver aberta.
+
     setInterval(() => {
       const abaStatus = document.getElementById("aba-status");
 
@@ -199,5 +362,5 @@ async function fazerLogout() {
 
 }
 
-// Inicia as configurações uma única vez
+
 iniciarConfiguracoes();

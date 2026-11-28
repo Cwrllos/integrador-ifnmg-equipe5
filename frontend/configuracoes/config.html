@@ -139,7 +139,7 @@
         .toggle-label { width: 3rem; height: 1.5rem; background-color: theme('colors.surface-container-highest'); border-radius: 9999px; transition: all 0.2s ease-in-out; border: 1px solid theme('colors.outline-variant'); }
         .toggle-dot { top: 2px; left: 2px; width: 1.25rem; height: 1.25rem; background-color: white; border-radius: 50%; transition: all 0.2s ease-in-out; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
         .toggle-checkbox:checked ~ .toggle-dot { transform: translateX(100%); }
-        
+
         /* Transição suave para as abas */
         .conteudo-aba {
             animation: fadeIn 0.3s ease-in-out;
@@ -208,7 +208,7 @@
                 <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">help</span>
                 <span class="font-label-lg text-label-lg">Suporte</span>
             </a>
-            
+
             <!-- Botão Sair -->
             <a href="#" id="botaoSair" class="flex items-center gap-3 px-4 py-3 text-error hover:bg-error-container hover:text-on-error-container transition-colors rounded-lg mt-2 mb-4">
                 <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 0;">logout</span>
@@ -238,7 +238,7 @@
 
     <!-- Main Content Canvas -->
     <main class="md:ml-[260px] pt-24 pb-12 px-margin-desktop">
-        
+
         <!-- Aba Configurações -->
         <div id="aba-configuracoes" class="conteudo-aba max-w-6xl mx-auto block">
             <div class="mb-8 flex justify-between items-end">
@@ -247,7 +247,7 @@
                 </div>
                 <!-- Botão Salvar Alterações com Função e IDs -->
                 <button id="botaoSalvarPerfil" type="button" class="bg-primary hover:bg-surface-tint text-on-primary px-4 py-2 rounded-lg font-label-lg text-label-lg transition-colors flex items-center gap-2 shadow-sm min-w-[180px] justify-center">
-                    <span class="material-symbols-outlined text-[18px]">save</span> 
+                    <span class="material-symbols-outlined text-[18px]">save</span>
                     <span class="texto-botao">Salvar Alterações</span>
                 </button>
             </div>
@@ -275,7 +275,7 @@
                 <div class="col-span-12 lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-card-padding shadow-sm">
                     <h3 class="font-headline-sm text-headline-sm text-on-surface mb-6 border-b border-outline-variant pb-4">Tema do App</h3>
                     <div class="flex flex-col gap-4 flex-1 justify-center">
-                    
+
                     <button id="botaoTemaClaro" class="w-full flex items-center justify-between p-4 rounded-xl border-2 border-primary bg-primary/5 transition-all" type="button">
                         <div class="flex items-center gap-3">
                             <span class="material-symbols-outlined text-primary">light_mode</span>
@@ -297,7 +297,7 @@
 
         <!-- Abas Novas -->
 
-        
+
 <!-- Aba Status do Sistema -->
 <div id="aba-status" class="conteudo-aba hidden max-w-6xl mx-auto">
 
@@ -325,7 +325,7 @@
 </div>
 
 
-        
+
 <!-- Aba Análise -->
 <div id="aba-analise" class="conteudo-aba hidden max-w-6xl mx-auto">
 
@@ -338,6 +338,100 @@
             Indicadores e tendências de movimentação dos ambientes.
         </p>
     </div>
+
+
+<!-- Filtros da Análise de Dados -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 mb-6 shadow-sm">
+
+  <h3 class="text-lg font-bold text-on-surface mb-4">
+    Filtrar por período
+  </h3>
+
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+
+    <div>
+      <label for="filtroMesAnalise" class="block text-sm font-semibold text-on-surface mb-2">
+        Mês
+      </label>
+
+
+        <!-- Seleção do ambiente para análise -->
+        <div class="mb-4">
+        <label
+            for="filtroAmbienteAnalise"
+            class="block mb-2 text-sm font-semibold"
+        >
+            Ambiente
+        </label>
+
+        <select
+            id="filtroAmbienteAnalise"
+            class="w-full rounded-lg border border-gray-500 bg-transparent px-3 py-2 text-sm"
+            aria-label="Selecionar ambiente para análise"
+            disabled
+        >
+            <option value="">Carregando ambientes...</option>
+        </select>
+        </div>
+
+
+      <select id="filtroMesAnalise"
+        class="w-full bg-surface border border-outline-variant rounded-lg px-3 py-2 text-on-surface">
+        <option value="1">Janeiro</option>
+        <option value="2">Fevereiro</option>
+        <option value="3">Março</option>
+        <option value="4">Abril</option>
+        <option value="5">Maio</option>
+        <option value="6">Junho</option>
+        <option value="7">Julho</option>
+        <option value="8">Agosto</option>
+        <option value="9">Setembro</option>
+        <option value="10">Outubro</option>
+        <option value="11">Novembro</option>
+        <option value="12">Dezembro</option>
+      </select>
+    </div>
+
+    <div>
+      <label for="filtroAnoAnalise" class="block text-sm font-semibold text-on-surface mb-2">
+        Ano
+      </label>
+
+      <input
+        id="filtroAnoAnalise"
+        type="number"
+        min="2000"
+        max="9999"
+        step="1"
+        class="w-full bg-surface border border-outline-variant rounded-lg px-3 py-2 text-on-surface"
+      />
+    </div>
+
+    <button
+      id="botaoFiltrarAnalise"
+      type="button"
+      class="bg-[#326800] hover:bg-[#418400] text-white font-semibold px-4 py-3 rounded-lg transition-colors"
+    >
+      Aplicar Filtro
+    </button>
+
+    <!-- Botão para gerar relatório em PDF -->
+    <button
+    id="botaoBaixarRelatorioPDF"
+    type="button"
+    class="flex items-center justify-center gap-2 bg-[#326800] hover:bg-[#418400] text-white font-semibold px-4 py-3 rounded-lg transition-colors"
+    >
+    <span class="material-symbols-outlined">
+        picture_as_pdf
+    </span>
+    Baixar Relatório PDF
+    </button>
+
+
+  </div>
+
+</div>
+
 
     <!-- Painel de análise com dados reais do MySQL -->
     <div
@@ -374,10 +468,10 @@
             document.querySelectorAll('.menu-item').forEach(item => {
                 item.classList.remove(...classesAtivas);
                 item.classList.add(...classesInativas);
-                
+
                 const icone = item.querySelector('.material-symbols-outlined');
                 if(icone) icone.style.fontVariationSettings = "'FILL' 0";
-                
+
                 const texto = item.querySelector('span:not(.material-symbols-outlined)');
                 if(texto) texto.classList.remove('font-bold');
             });
@@ -385,10 +479,10 @@
             if (elementoClicado) {
                 elementoClicado.classList.remove(...classesInativas);
                 elementoClicado.classList.add(...classesAtivas);
-                
+
                 const iconeAtivo = elementoClicado.querySelector('.material-symbols-outlined');
                 if(iconeAtivo) iconeAtivo.style.fontVariationSettings = "'FILL' 1";
-                
+
                 const textoAtivo = elementoClicado.querySelector('span:not(.material-symbols-outlined)');
                 if(textoAtivo) {
                     textoAtivo.classList.add('font-bold');
@@ -408,11 +502,11 @@
         function salvarConfiguracoes(botao) {
             const icone = botao.querySelector('.material-symbols-outlined');
             const texto = botao.querySelector('.texto-botao');
-            const classesOriginais = botao.className; 
+            const classesOriginais = botao.className;
 
             // 1. Estado de "Carregando"
             icone.innerText = 'sync';
-            icone.classList.add('animate-spin'); 
+            icone.classList.add('animate-spin');
             texto.innerText = 'Salvando...';
             botao.classList.add('opacity-80', 'cursor-not-allowed');
 
@@ -422,13 +516,13 @@
                 icone.classList.remove('animate-spin');
                 icone.innerText = 'check';
                 texto.innerText = 'Salvo com sucesso!';
-                
+
                 botao.classList.remove('bg-primary', 'hover:bg-surface-tint', 'opacity-80', 'cursor-not-allowed');
-                botao.classList.add('bg-secondary'); 
-                
+                botao.classList.add('bg-secondary');
+
                 // 3. Volta ao estado original
                 setTimeout(() => {
-                    botao.className = classesOriginais; 
+                    botao.className = classesOriginais;
                     icone.innerText = 'save';
                     texto.innerText = 'Salvar Alterações';
                 }, 2000);
@@ -436,8 +530,13 @@
             }, 1500);
         }
     </script>
-    <script type="module" src="../js/controllers/configuracoes.controller.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+        <!-- Biblioteca para os gráficos -->
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
 
+        <!-- Biblioteca para gerar PDF -->
+        <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+
+        <!-- Controller das Configurações -->
+        <script type="module" src="../js/controllers/configuracoes.controller.js"></script>
 </body>
 </html>
