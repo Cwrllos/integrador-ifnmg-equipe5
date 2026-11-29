@@ -11,7 +11,17 @@ export async function registrarLeituraService({
   for (let tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
     try {
       return await prisma.$transaction(async (tx) => {
-        const sensor = await tx.sensor.findUnique({
+
+      // Bloqueia o sensor durante o registro da leitura.
+      // A futura troca de ambiente utilizará o mesmo bloqueio.
+      await tx.$queryRaw`
+        SELECT id_sensor
+        FROM sensores
+        WHERE id_sensor = ${Number(sensorId)}
+        FOR UPDATE
+      `;
+
+      const sensor = await tx.sensor.findUnique({
           where: {
             id_sensor: Number(sensorId),
           },
