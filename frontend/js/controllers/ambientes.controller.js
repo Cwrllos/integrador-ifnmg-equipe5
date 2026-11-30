@@ -13,6 +13,74 @@ const view = new AmbientesView();
 let idAmbienteEmEdicao = null;
 let salvando = false;
 
+let transferindoMonitoramento = false;
+
+async function ativarMonitoramentoAmbiente(id) {
+  if (transferindoMonitoramento || salvando || excluindo) {
+    return;
+  }
+
+  try {
+    const ambiente = await buscarAmbientePorId(id);
+
+    const confirmado = window.confirm(
+      `Deseja ativar o monitoramento no ambiente "${ambiente.nome}"?\n\n` +
+      "Os sensores físicos do Arduino serão transferidos para este laboratório.\n\n" +
+      "Confirme que não há pessoas passando pelos sensores."
+    );
+
+    if (!confirmado) return;
+
+    transferindoMonitoramento = true;
+
+    view.mostrarMensagem(
+      "Transferindo monitoramento. Não realize passagens pelos sensores..."
+    );
+
+    const resposta = await fetch(
+      `http://127.0.0.1:3000/ambientes/${id}/ativar-monitoramento`,
+      {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+      }
+    );
+
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(
+        resultado.erro || "Não foi possível transferir o monitoramento."
+      );
+    }
+
+    await carregarAmbientes();
+
+  const estadoTexto = document.getElementById(
+    "estadoMonitoramento"
+  );
+
+  if (estadoTexto) {
+    estadoTexto.textContent =
+      `Ambiente monitorado atualmente: ${ambiente.nome}.`;
+  }
+
+  view.mostrarMensagem(
+    `Monitoramento ativado com sucesso em "${ambiente.nome}"!`
+  );
+    } catch (erro) {
+      console.error("Erro ao ativar monitoramento:", erro);
+
+      view.mostrarMensagem(
+        `${erro.message} Verifique o estado do Arduino antes de tentar novamente.`,
+        true
+      );
+    } finally {
+      transferindoMonitoramento = false;
+    }
+  }
+
+
 // Confere se existe uma sessão de administrador.
 async function verificarSessao() {
   try {
@@ -42,6 +110,37 @@ async function carregarAmbientes() {
   try {
     const ambientes = await listarAmbientes();
     view.renderizarAmbientes(ambientes);
+    const estadoTexto = document.getElementById(
+  "estadoMonitoramento"
+);
+
+if (estadoTexto && !transferindoMonitoramento && !recuperandoMonitoramento) {
+  try {
+    const resposta = await fetch(
+      "http://127.0.0.1:3000/ambientes/monitoramento/estado",
+      {
+        credentials: "include",
+        cache: "no-store",
+      }
+    );
+
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(resultado.erro || "Falha na consulta.");
+    }
+
+    const dados = resultado.dados;
+    const nome = dados.ambiente_monitorado?.nome || "Desconhecido";
+
+    estadoTexto.textContent = dados.transferencia_bloqueada
+      ? `Arduino vinculado a: ${nome}. Recuperação administrativa necessária.`
+      : `Ambiente monitorado atualmente: ${nome}.`;
+  } catch (erro) {
+    estadoTexto.textContent =
+      "Não foi possível confirmar o estado do Arduino.";
+  }
+}
   } catch (erro) {
     console.error("Erro ao listar ambientes:", erro);
     view.mostrarMensagem(erro.message, true);
@@ -138,6 +237,108 @@ async function salvarAmbiente(evento) {
   }
 }
 
+
+let recuperandoMonitoramento = false;
+
+async function recuperarMonitoramentoArduino() {
+  if (recuperandoMonitoramento || transferindoMonitoramento) {
+    return;
+  }
+
+  const botao = document.getElementById(
+    "botaoRecuperarMonitoramento"
+  );
+
+  const estadoTexto = document.getElementById(
+    "estadoMonitoramento"
+  );
+
+  try {
+    const respostaEstado = await fetch(
+      "http://127.0.0.1:3000/ambientes/monitoramento/estado",
+      {
+        credentials: "include",
+        cache: "no-store",
+      }
+    );
+
+    const resultadoEstado = await respostaEstado.json();
+
+    if (!respostaEstado.ok) {
+      throw new Error(
+        resultadoEstado.erro || "Não foi possível consultar o Arduino."
+      );
+    }
+
+    const dados = resultadoEstado.dados;
+
+    if (dados.estado !== "ACTIVE_IDLE" || !dados.sensores_validos) {
+      throw new Error(
+        "O Arduino não está livre ou os sensores estão inválidos."
+      );
+    }
+
+    const nomeAmbiente =
+      dados.ambiente_monitorado?.nome || "Ambiente desconhecido";
+
+    const confirmado = window.confirm(
+      `Recuperar o monitoramento de "${nomeAmbiente}"?\n\n` +
+      "Antes de confirmar:\n" +
+      "1. Verifique fisicamente a ocupação do laboratório.\n" +
+      "2. Confira se ela corresponde ao valor exibido no sistema.\n" +
+      "3. Confira se os sensores estão livres e o Arduino está conectado.\n\n" +
+      "Confirma que realizou essas verificações?"
+    );
+
+    if (!confirmado) return;
+
+    recuperandoMonitoramento = true;
+    botao.disabled = true;
+    estadoTexto.textContent = "Recuperando monitoramento...";
+
+    const resposta = await fetch(
+      "http://127.0.0.1:3000/ambientes/monitoramento/recuperar",
+      {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          confirmacao_manual: true,
+        }),
+      }
+    );
+
+    const resultado = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(
+        resultado.erro || "Não foi possível recuperar o monitoramento."
+      );
+    }
+
+    estadoTexto.textContent =
+      `Monitoramento recuperado: ${nomeAmbiente}.`;
+
+    view.mostrarMensagem(
+      "Recuperação administrativa concluída com sucesso!"
+    );
+
+    await carregarAmbientes();
+  } catch (erro) {
+    console.error("Erro na recuperação:", erro);
+
+    estadoTexto.textContent = "Monitoramento não recuperado.";
+    view.mostrarMensagem(erro.message, true);
+  } finally {
+    recuperandoMonitoramento = false;
+    if (botao) botao.disabled = false;
+  }
+}
+
+
+
 async function iniciarAmbientes() {
   const autenticado = await verificarSessao();
 
@@ -147,8 +348,11 @@ async function iniciarAmbientes() {
 
   view.botaoCancelar?.addEventListener("click", cancelarEdicao);
 
+  document
+  .getElementById("botaoRecuperarMonitoramento")
+  ?.addEventListener("click", recuperarMonitoramentoArduino);
 
-view.lista?.addEventListener("click", (evento) => {
+  view.lista?.addEventListener("click", (evento) => {
   const botao = evento.target.closest("button[data-acao]");
 
   if (!botao) return;
@@ -166,7 +370,12 @@ view.lista?.addEventListener("click", (evento) => {
   if (botao.dataset.acao === "excluir") {
     confirmarExclusaoAmbiente(id);
   }
-});
+
+  if (botao.dataset.acao === "ativar") {
+  ativarMonitoramentoAmbiente(id);
+  }
+
+  });
 
 
   document

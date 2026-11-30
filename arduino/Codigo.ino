@@ -1,7 +1,3 @@
-
-// OCCUPACONTROL
-// Sistema de controle de entrada e saída de pessoas
-
 // Sensor Entrada (Sensor 1)
 const int trigPin1 = 5;
 const int echoPin1 = 6;
@@ -20,6 +16,13 @@ const int buzzer = 10;
 
 // Controle de sequência
 int estado = 0;
+
+// Controle de pausa para troca de ambiente
+bool pausaSolicitada = false;
+bool monitoramentoPausado = false;
+
+String identificadorPausa = "";
+String identificadorRetomada = "";
 
 // 0 = aguardando passagem
 // 1 = sensor 1 detectou primeiro
@@ -50,6 +53,7 @@ void setup() {
 
 
 // Função para medir a distância
+
 float medirDistancia(int trigPin, int echoPin) {
   digitalWrite(trigPin, LOW);
   delayMicroseconds(2);
@@ -58,10 +62,21 @@ float medirDistancia(int trigPin, int echoPin) {
   delayMicroseconds(10);
   digitalWrite(trigPin, LOW);
 
-  long duracao = pulseIn(echoPin, HIGH);
+  // Aguarda o eco por no máximo 30 milissegundos.
+  unsigned long duracao = pulseIn(
+    echoPin,
+    HIGH,
+    30000UL
+  );
+
+  // Se não houve resposta, a leitura é inválida.
+  if (duracao == 0) {
+    return NAN;
+  }
 
   return (duracao * 0.0343) / 2;
 }
+
 
 void loop() {
   // Recebe comandos enviados pelo backend
@@ -77,29 +92,127 @@ void loop() {
     noTone(buzzer);
     Serial.println("Buzzer desligado pelo backend");
   }
+
+  
+  if (comando.startsWith("PAUSE_REQUEST:")) {
+    String novoIdentificador = comando.substring(14);
+    novoIdentificador.trim();
+
+    if (novoIdentificador.length() > 0) {
+      if (monitoramentoPausado) {
+        // Já está pausado: confirma sem alterar o estado.
+        Serial.println("PAUSED_ACK:" + novoIdentificador);
+      } else if (pausaSolicitada) {
+        // Uma pausa anterior ainda está sendo processada.
+        Serial.println("PAUSE_REJECTED:" + novoIdentificador);
+      } else {
+        identificadorPausa = novoIdentificador;
+        pausaSolicitada = true;
+        Serial.println("Pausa solicitada");
+      }
+    }
+  }
+
+  if (comando.startsWith("RESUME:")) {
+    identificadorRetomada = comando.substring(7);
+    identificadorRetomada.trim();
+
+    if (identificadorRetomada.length() > 0) {
+
+      // Só retoma quando a pausa já foi confirmada.
+      // Não interrompe uma passagem em andamento.
+      if (monitoramentoPausado) {
+        pausaSolicitada = false;
+        monitoramentoPausado = false;
+        estado = 0;
+        tempoEstado = 0;
+
+        Serial.println(
+          "RESUMED_ACK:" + identificadorRetomada
+        );
+      } else {
+        Serial.println(
+          "RESUME_REJECTED:" + identificadorRetomada
+        );
+      }
+    }
+  }
+
+else if (comando.startsWith("STATUS_REQUEST:")) {
+  String identificador = comando.substring(15);
+  identificador.trim();
+
+  if (identificador.length() > 0) {
+    String situacao;
+
+    if (monitoramentoPausado) {
+      situacao = "PAUSED";
+    }
+    else if (pausaSolicitada) {
+      situacao = "PENDING";
+    }
+    else if (estado != 0) {
+      situacao = "ACTIVE_BUSY";
+    }
+    else {
+      situacao = "ACTIVE_IDLE";
+    }
+
+    Serial.println(
+      "STATUS_RESPONSE:" + identificador + ":" + situacao
+    );
+  }
+}
+
+
 }
   float distancia1 = medirDistancia(trigPin1, echoPin1);
   float distancia2 = medirDistancia(trigPin2, echoPin2);
 
-  // Cancela uma passagem não concluída em 3 segundos
-  if (estado != 0 && estado != 3 &&
-      millis() - tempoEstado >= timeout) {
+  // Reinicia uma passagem incompleta somente quando
+  // o tempo acabar e os dois sensores estiverem livres.
+  if ((estado == 1 || estado == 2) &&
+      millis() - tempoEstado >= timeout &&
+      distancia1 >= 20 &&
+      distancia2 >= 20) {
     estado = 0;
   }
 
-  // LEDs indicativos
+  // Libera o estado após a passagem terminar.
+  if (estado == 3 &&
+      distancia1 >= 20 && distancia2 >= 20) {
+    estado = 0;
+  }
+
+  // Confirma a pausa somente quando não houver passagem
+  // em andamento e ambos os sensores estiverem livres.
+  if (pausaSolicitada && !monitoramentoPausado &&
+      estado == 0 &&
+      distancia1 >= 20 && distancia2 >= 20) {
+    monitoramentoPausado = true;
+    Serial.println("PAUSED_ACK:" + identificadorPausa);
+  }
+
+  // LEDs continuam indicando os sensores.
   digitalWrite(ledPin1, distancia1 < 20);
   digitalWrite(ledPin2, distancia2 < 20);
 
-  // Aguarda os dois sensores ficarem livres
-  if (estado == 3) {
-    if (distancia1 >= 20 && distancia2 >= 20) {
-      estado = 0;
-    }
+  
+  // Enquanto pausado, não registra novas passagens.
+  if (monitoramentoPausado) {
+    delay(100);
+    return;
+  }
+
+  
+  if (pausaSolicitada && estado == 0) {
+    delay(100);
+    return;
   }
 
   // Sensor 1 detectou primeiro
   if (estado == 0 && distancia1 < 20) {
+
     estado = 1;
     tempoEstado = millis();
 
@@ -122,7 +235,7 @@ void loop() {
   estado = 3;
 
   delay(1000);
-}
+  }
 
   // Saída confirmada (S2 -> S1)
   else if (estado == 2 && distancia1 < 20) {
@@ -132,7 +245,7 @@ void loop() {
   estado = 3;
 
   delay(1000);
-}
+  }
 
   delay(100);
 }

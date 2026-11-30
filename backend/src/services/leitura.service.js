@@ -1,5 +1,8 @@
 
 import { prisma } from "../lib/prisma.js";
+import {
+  monitoramentoEmManutencao,
+} from "./monitoramento-lock.service.js";
 
 export async function registrarLeituraService({
   sensorId,
@@ -7,11 +10,26 @@ export async function registrarLeituraService({
   origem = "API",
 }) {
   const MAX_TENTATIVAS = 3;
+  // Bloqueia novas solicitações de leitura
+// quando houver manutenção administrativa.
+if (monitoramentoEmManutencao()) {
+  throw new Error("MONITORAMENTO_EM_MANUTENCAO");
+}
 
   for (let tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
     try {
       return await prisma.$transaction(async (tx) => {
-        const sensor = await tx.sensor.findUnique({
+
+      // Bloqueia o sensor durante o registro da leitura.
+      // A futura troca de ambiente utilizará o mesmo bloqueio.
+      await tx.$queryRaw`
+        SELECT id_sensor
+        FROM sensores
+        WHERE id_sensor = ${Number(sensorId)}
+        FOR UPDATE
+      `;
+
+      const sensor = await tx.sensor.findUnique({
           where: {
             id_sensor: Number(sensorId),
           },
