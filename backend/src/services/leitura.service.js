@@ -1,5 +1,8 @@
 
 import { prisma } from "../lib/prisma.js";
+import {
+  monitoramentoEmManutencao,
+} from "./monitoramento-lock.service.js";
 
 export async function registrarLeituraService({
   sensorId,
@@ -7,6 +10,11 @@ export async function registrarLeituraService({
   origem = "API",
 }) {
   const MAX_TENTATIVAS = 3;
+  // Bloqueia novas solicitações de leitura
+// quando houver manutenção administrativa.
+if (monitoramentoEmManutencao()) {
+  throw new Error("MONITORAMENTO_EM_MANUTENCAO");
+}
 
   for (let tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
     try {

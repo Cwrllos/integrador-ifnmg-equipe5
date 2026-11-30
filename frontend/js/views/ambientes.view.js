@@ -76,13 +76,56 @@ export class AmbientesView {
         const acoes = document.createElement("div");
         acoes.className = "flex flex-wrap gap-2";
 
-        acoes.append(botaoEditar, botaoExcluir);
-        card.append(informacoes, acoes);
+    const sensores = ambiente.sensores || [];
 
-        container.appendChild(card);
-    });
+    const possuiEntrada = sensores.some(
+    (sensor) =>
+    sensor.id_sensor === 1 &&
+    sensor.tipo === "ENTRADA"
+    );
 
-    this.lista.appendChild(container);
+    const possuiSaida = sensores.some(
+      (sensor) =>
+        sensor.id_sensor === 2 &&
+        sensor.tipo === "SAIDA"
+    );
+
+    const monitoramentoAtivo = possuiEntrada && possuiSaida;
+
+    const status = document.createElement("p");
+    status.className = monitoramentoAtivo
+      ? "text-sm font-semibold text-green-600"
+      : "text-sm text-gray-500";
+
+    status.textContent = monitoramentoAtivo
+      ? "● Arduino vinculado a este ambiente"
+      : "Monitoramento não ativo";
+
+    informacoes.appendChild(status);
+
+    const botaoAtivar = document.createElement("button");
+    botaoAtivar.type = "button";
+    botaoAtivar.dataset.acao = "ativar";
+    botaoAtivar.dataset.id = String(ambiente.id_ambiente);
+
+    botaoAtivar.className = monitoramentoAtivo
+      ? "px-4 py-2 rounded-lg bg-gray-200 text-gray-500 font-semibold cursor-not-allowed"
+      : "px-4 py-2 rounded-lg bg-green-700 text-white hover:bg-green-800 font-semibold";
+
+    botaoAtivar.textContent = monitoramentoAtivo
+      ? "Monitoramento ativo"
+      : "Ativar monitoramento";
+
+    botaoAtivar.disabled = monitoramentoAtivo;
+
+    acoes.append(botaoAtivar, botaoEditar, botaoExcluir);
+    card.append(informacoes, acoes);
+
+
+            container.appendChild(card);
+        });
+
+        this.lista.appendChild(container);
   }
 
 

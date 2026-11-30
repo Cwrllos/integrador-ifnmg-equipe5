@@ -6,6 +6,12 @@ import {
   sincronizarBuzzerAmbienteMonitorado,
 } from "../serial/arduinoSerial.js";
 
+import {
+  iniciarManutencaoMonitoramento,
+  finalizarManutencaoMonitoramento,
+  monitoramentoEmManutencao,
+} from "../services/monitoramento-lock.service.js";
+
 export async function criarAmbiente(req, res) {
   try {
     const { nome, max_pessoas } = req.body;
@@ -801,9 +807,13 @@ export async function recuperarMonitoramento(req, res) {
       });
     }
 
+    // A recuperação foi confirmada.
+    // Libera o bloqueio temporário de leituras.
+    finalizarManutencaoMonitoramento();
+
     estadoMonitoramentoIncerto = false;
 
-    return res.json({
+  return res.json({
       mensagem:
         "Recuperação administrativa concluída.",
       ambiente_id: entrada.id_ambiente,
@@ -820,4 +830,193 @@ export async function recuperarMonitoramento(req, res) {
   } finally {
     transferenciaEmAndamento = false;
   }
+}
+
+export async function ajustarOcupacaoAmbiente(req, res) {
+  const { id } = req.params;
+  const { ocupacao_atual } = req.body;
+
+  if (
+    !/^[1-9]\d*$/.test(id) ||
+    !Number.isSafeInteger(Number(id))
+  ) {
+    return res.status(400).json({
+      erro: "ID do ambiente inválido.",
+    });
+  }
+
+  if (
+    !Number.isSafeInteger(ocupacao_atual) ||
+    ocupacao_atual < 0
+  ) {
+    return res.status(400).json({
+      erro: "Informe uma ocupação inteira maior ou igual a zero.",
+    });
+  }
+
+  if (transferenciaEmAndamento) {
+    return res.status(409).json({
+      erro: "Existe outra operação de monitoramento em andamento.",
+    });
+  }
+
+  if (req.body.confirmacao_manual !== true) {
+    return res.status(400).json({
+      erro: "Confirme que verificou a ocupação real do laboratório.",
+    });
+  }
+
+  transferenciaEmAndamento = true;
+  let manutencaoIniciada = false;
+
+  let pausaConfirmada = false;
+  let ajusteRealizado = false;
+  let retomadaConfirmada = false;
+  let erroOperacao = null;
+
+  try {
+    const estado = await consultarEstadoArduino();
+
+    if (estado !== "ACTIVE_IDLE") {
+      throw new Error("ARDUINO_NAO_ESTA_LIVRE");
+    }
+
+    await solicitarPausaArduino();
+    pausaConfirmada = true;
+    // O ajuste também pode acontecer durante o bloqueio
+    // inicial, após a confirmação de pausa do Arduino.
+    if (!monitoramentoEmManutencao()) {
+      if (!iniciarManutencaoMonitoramento()) {
+        throw new Error("MANUTENCAO_JA_INICIADA");
+      }
+    }
+
+    // Registra que esta operação utilizará o bloqueio.
+    // Ele só será liberado após retomada confirmada.
+    manutencaoIniciada = true;
+
+    const idAmbiente = Number(id);
+
+    await prisma.$transaction(async (tx) => {
+      const ambiente = await tx.ambiente.findUnique({
+        where: { id_ambiente: idAmbiente },
+      });
+
+      if (!ambiente) {
+        throw new Error("AMBIENTE_NAO_ENCONTRADO");
+      }
+
+      // Garante que apenas o ambiente monitorado
+      // pelos sensores físicos possa ser ajustado.
+      const idEntrada = Number(process.env.SENSOR_ENTRADA_ID || 1);
+      const idSaida = Number(process.env.SENSOR_SAIDA_ID || 2);
+
+      if (
+        !Number.isSafeInteger(idEntrada) ||
+        !Number.isSafeInteger(idSaida) ||
+        idEntrada <= 0 ||
+        idSaida <= 0 ||
+        idEntrada === idSaida
+      ) {
+        throw new Error("CONFIGURACAO_SENSORES_INVALIDA");
+      }
+
+      await tx.$queryRaw`
+        SELECT id_sensor
+        FROM sensores
+        WHERE id_sensor IN (${idEntrada}, ${idSaida})
+        ORDER BY id_sensor
+        FOR UPDATE
+      `;
+
+      const sensores = await tx.sensor.findMany({
+        where: {
+          id_sensor: { in: [idEntrada, idSaida] },
+        },
+      });
+
+      const entrada = sensores.find(
+        (sensor) => sensor.id_sensor === idEntrada
+      );
+
+      const saida = sensores.find(
+        (sensor) => sensor.id_sensor === idSaida
+      );
+
+      if (
+        entrada?.tipo !== "ENTRADA" ||
+        saida?.tipo !== "SAIDA" ||
+        entrada.id_ambiente !== idAmbiente ||
+        saida.id_ambiente !== idAmbiente
+      ) {
+        throw new Error("AMBIENTE_NAO_MONITORADO");
+      }
+
+      await tx.ocupacao.upsert({
+        where: { id_ambiente: idAmbiente },
+        update: { ocupacao_atual },
+        create: {
+          id_ambiente: idAmbiente,
+          ocupacao_atual,
+        },
+      });
+    });
+
+    ajusteRealizado = true;
+
+    const buzzerSincronizado =
+      await sincronizarBuzzerAmbienteMonitorado();
+
+    if (!buzzerSincronizado) {
+      throw new Error("BUZZER_NAO_SINCRONIZADO");
+    }
+  } catch (erro) {
+    erroOperacao = erro;
+    console.error("Erro no ajuste de ocupação:", erro);
+  } finally {
+    if (pausaConfirmada) {
+      try {
+        await retomarMonitoramentoArduino();
+        retomadaConfirmada = true;
+      } catch (erro) {
+        erroOperacao ??= erro;
+        console.error("Falha na retomada:", erro);
+      }
+    }
+
+  // Uma falha exige nova verificação administrativa.
+  if (erroOperacao) {
+    estadoMonitoramentoIncerto = true;
+  }
+
+  // Só libera novas leituras se o Arduino
+  // confirmou que retomou o monitoramento.
+  if (manutencaoIniciada && retomadaConfirmada) {
+    finalizarManutencaoMonitoramento();
+  }
+
+  transferenciaEmAndamento = false;
+}
+
+if (erroOperacao) {
+  return res.status(503).json({
+    erro: retomadaConfirmada
+      ? "O ajuste apresentou uma falha. Verifique a ocupação registrada."
+      : "O estado do Arduino não foi confirmado. Interrompa os testes e verifique o equipamento.",
+    ajuste_realizado: ajusteRealizado,
+    retomada_confirmada: retomadaConfirmada,
+    transferencia_bloqueada: true,
+    codigo_erro: erroOperacao.message,
+  });
+}
+
+return res.json({
+  mensagem: "Ocupação ajustada e monitoramento retomado.",
+  dados: {
+    id_ambiente: Number(id),
+    ocupacao_atual,
+  },
+  transferencia_bloqueada: estadoMonitoramentoIncerto,
+});
+
 }
